@@ -651,14 +651,14 @@ function _phase2_skipped_banner(frm) {
 	const row = rows[rows.length - 1];
 	const skips = row ? _phase2_run_skips(row) : [];
 	if (!skips.length) {
-		_single_banner(frm, "optimus-phase2-skipped", "form-message yellow", null);
+		_single_banner(frm, "optimus-phase2-skipped", "form-message", null);
 		return;
 	}
 	const summary = __("Line profiling run {0} could not include {1} function(s).", [
 		frappe.utils.escape_html(String(row.run_uuid).slice(0, 8)),
 		skips.length,
 	]);
-	_single_banner(frm, "optimus-phase2-skipped", "form-message yellow", _phase2_skipped_details(summary, skips), null, {
+	_single_banner(frm, "optimus-phase2-skipped", "form-message", _phase2_skipped_details(summary, skips), null, {
 		role: "status",
 	});
 }
@@ -666,14 +666,14 @@ function _phase2_skipped_banner(frm) {
 // Shown when automatic line profiling started no run at all, so no run row can hold the reasons.
 function _phase2_not_armed_banner(frm, skips) {
 	if (!skips || !skips.length) {
-		_single_banner(frm, "optimus-phase2-notarmed", "form-message yellow", null);
+		_single_banner(frm, "optimus-phase2-notarmed", "form-message", null);
 		return;
 	}
 	const summary = __("No line profiling run was started: none of the {0} hot function(s) could be captured.", [
 		skips.length,
 	]);
 	const $b = _single_banner(
-		frm, "optimus-phase2-notarmed", "form-message yellow", _phase2_skipped_details(summary, skips), null,
+		frm, "optimus-phase2-notarmed", "form-message", _phase2_skipped_details(summary, skips), null,
 		{ role: "status" }
 	);
 	// Tagged with its session, like the analyze banner: Frappe reuses this wrapper across sessions.
@@ -695,7 +695,7 @@ function render_phase2_button(frm) {
 		// Not a Ready session (or unsaved): drop any armed banner left in the
 		// reused form wrapper by a session that was mid-Recording.
 		_phase2_armed_banner(frm, null);
-		_single_banner(frm, "optimus-phase2-skipped", "form-message yellow", null);
+		_single_banner(frm, "optimus-phase2-skipped", "form-message", null);
 		_phase2_not_armed_banner(frm, null);
 		return;
 	}

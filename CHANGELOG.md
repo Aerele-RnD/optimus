@@ -12,7 +12,7 @@ versions may contain breaking changes see migration notes below).
 
 ### Fixed
 
-- On the Optimus Session form, the header badge no longer says "Ready" while a line profiling run is still going. It now reads "Line profile analyzing" (or "Line profile recording") in grey, matching the run row and the floating pill, and goes back to "Ready" when the run finishes.
+- On the Optimus Session form, the header badge no longer says "Ready" while a line profiling run is still going. It now reads "Line profile analyzing" (or "Line profile recording") in grey, matching the run row and the floating pill, and goes back to "Ready" when the run finishes. The "could not include N function(s)" and "no line profiling run was started" notices are no longer yellow.
 
 ## [0.12.186] - 2026-11-18
 
