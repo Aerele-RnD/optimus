@@ -887,14 +887,14 @@
     background: var(--bg-paper); border: 1px solid var(--rule);
     border-radius: 6px; padding: 18px 20px;
   }
-  /* 340px label column (was 240px) so typical 47-49 char action labels
+  /* The name column takes all the space left over so long action labels
      like "POST /api/method/erpnext.accounts.utils.recompute" fit without
-     ellipsis. The bar track (1fr) auto-shrinks to make room; the bar's
-     relative scaling within its track is unchanged (still 100% of track
-     for the longest action). Duration column unchanged at 88px. The
-     severity label has its own 64px column so it never sits on the bar. */
+     ellipsis. The bar track is a fixed 200px; its relative scaling is
+     unchanged (100% of track for the longest action). Duration column is
+     88px. The severity label has its own 64px column so it never sits on
+     the bar. */
   .waterfall-row {
-    display: grid; grid-template-columns: 340px 1fr 64px 88px;
+    display: grid; grid-template-columns: minmax(0, 1fr) 200px 64px 88px;
     gap: 12px; align-items: center; padding: 8px 0; font-size: 12.5px;
   }
   .waterfall-row + .waterfall-row { border-top: 1px solid var(--rule); }
