@@ -39,14 +39,11 @@ test_permissions_download_boundary.py characterizes that separate path
 using installed Frappe code, rather than the hook-loop replays below.
 
 An autouse fixture pins frappe.__version__ to a Frappe 16 release, so
-Part A runs on the v16 contract. Part A pins file_has_permission's own
-return values directly (``is``, so None and True are told apart). Part B
-keeps one v16 loop test (a read-sharee denied for recordings_file) that
-proves Frappe's core File hook never runs. Part C pins the version parsing
-and replays v15's loop against the real function plus a minimal stand-in
-for the core File hook. Part D (appended by Task 2) is a static guard over
-the function's return statements. The other v16 loop replays were removed:
-their scenarios call the same function with the same arguments as Part A.
+Parts A and B run on the v16 contract. Part A pins the hook's direct
+return values. Part B checks v16 hook ordering and short-circuit denial,
+with the historical None-returning hook as a regression contrast. Part C
+checks version parsing and v15 hook ordering, including the unsafe
+always-True contrast. Part D guards the function's return statements.
 """
 
 from __future__ import annotations
@@ -234,6 +231,25 @@ def _spy_core(calls, **kw):
 	return core
 
 
+def _pre_fix_file_has_permission(doc, ptype=None, user=None, *, roles=(), recording_user=None):
+	"""The hook before the version-aware fix: defers returned None and
+	recordings_file was not gated. Kept only as a regression contrast."""
+	pre_fix_gated_fields = frozenset({"raw_report_file", "raw_report_pdf_file"})
+	if not doc:
+		return None
+	if doc.attached_to_doctype != permissions.PROFILER_SESSION_DOCTYPE:
+		return None
+	if doc.attached_to_field not in pre_fix_gated_fields:
+		return None
+	if "System Manager" in roles or "Administrator" in roles:
+		return None
+	if not doc.attached_to_name:
+		return False
+	if recording_user != user:
+		return False
+	return None
+
+
 def _newargs(fn, kwargs):
 	"""Local copy of frappe.get_newargs's filtering (frappe/__init__.py:
 	1150-1172): drop kwargs the callable's signature doesn't declare
@@ -246,7 +262,7 @@ def _newargs(fn, kwargs):
 	return {k: v for k, v in kwargs.items() if k in params}
 
 
-# --- Part B (Frappe 16 loop, one test) -------------------------------------
+# --- Part B (Frappe 16 loop replay) -------------------------------------
 
 def _has_controller_permissions(doc, ptype, user, methods, *, debug=False):
 	"""Verbatim copy of the control flow in frappe.permissions.
@@ -263,6 +279,48 @@ def _has_controller_permissions(doc, ptype, user, methods, *, debug=False):
 		if not controller_permission:
 			return bool(controller_permission)
 	return True
+
+
+def test_non_optimus_file_allowed(monkeypatch):
+	"""A File unrelated to Optimus (e.g. a public ToDo attachment) must be
+	allowed for Guest on Frappe 16, exactly what core Frappe alone would
+	decide. This is the scenario that exposed the original bug: before
+	this fix, optimus's hook denied EVERY File, Optimus or not, because it
+	ran first and returned None unconditionally for any doctype other than
+	Optimus Session."""
+	_patch(monkeypatch)
+	doc = types.SimpleNamespace(
+		attached_to_doctype="ToDo", attached_to_field="attachment",
+		attached_to_name="TD-0001", is_private=False, owner="creator@example.com",
+	)
+	calls = []
+	core = _spy_core(calls)
+	methods = [core, permissions.file_has_permission]
+	assert _has_controller_permissions(doc, "read", "Guest", methods) is True
+	assert calls == [("read", "Guest")]
+	calls.clear()
+
+	assert _has_controller_permissions(
+		doc, "read", "Guest", [core, _pre_fix_file_has_permission],
+	) is False
+	assert calls == []
+
+
+def test_stranger_denied(monkeypatch):
+	"""A user who is neither System Manager/Administrator nor the
+	recording user must be denied, and core's hook must never even run:
+	hooks can only deny, so optimus's own gate is sufficient to stop the
+	loop without needing to re-implement core's logic."""
+	doc = types.SimpleNamespace(
+		attached_to_doctype="Optimus Session", attached_to_field="raw_report_file",
+		attached_to_name="OS-0003", is_private=True, owner="system@example.com",
+	)
+	_patch(monkeypatch, roles=[], recording_user="owner@example.com")
+	calls = []
+	core = _spy_core(calls, ref_has_permission=lambda ptype, user: True)
+	methods = [core, permissions.file_has_permission]
+	assert _has_controller_permissions(doc, "read", "stranger@example.com", methods) is False
+	assert calls == []
 
 
 def test_read_sharee_denied_recordings_file_through_controller_hooks(monkeypatch):
@@ -386,6 +444,12 @@ def _file(**kw):
 	return types.SimpleNamespace(**base)
 
 
+def _always_true_hook(doc, ptype=None, user=None):
+	"""What an unconditional "no objection is True" fix answers for a File
+	that is not an Optimus artifact."""
+	return True
+
+
 @pytest.mark.parametrize(
 	"doc",
 	[
@@ -408,6 +472,11 @@ def test_v15_private_file_of_another_user_denied(monkeypatch, doc):
 	methods = [core, permissions.file_has_permission]
 	assert _has_controller_permissions_v15(doc, "read", "bob@example.com", methods) is False
 	assert calls == [("read", "bob@example.com")]
+
+	assert _has_controller_permissions_v15(doc, "read", "bob@example.com", [core, _pre_fix_file_has_permission]) is False
+	calls.clear()
+	assert _has_controller_permissions_v15(doc, "read", "bob@example.com", [core, _always_true_hook]) is True
+	assert calls == []
 
 
 def test_v15_gated_file_stranger_denied_before_core(monkeypatch):

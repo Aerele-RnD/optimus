@@ -4,13 +4,13 @@ This campaign removed low-value unit tests from the Optimus suite, lane by lane.
 
 - Base: `d51a4c6` (develop).
 - Head: the head of the PR branch (`chore/prune-test-suite`) at the time of writing.
-- Declarations: 7,333 at the campaign baseline `852fe17`; 7,338 at develop `d51a4c6` (#155 added 5); 6,666 now (6,657 before the review restores below). One counting method for all three: `grep -cE "^\s*(async )?def test_"` over `optimus/tests/test_*.py`.
-- Collected tests: 11,675 to 10,985, as measured (10,974 before the nine review restores below, which add 11 collected cases).
+- Declarations: 7,333 at the campaign baseline `852fe17`; 7,338 at develop `d51a4c6` (#155 added 5); 6,670 now (6,657 before the review restores below). One counting method for all three: `grep -cE "^\s*(async )?def test_"` over `optimus/tests/test_*.py`.
+- Collected tests: 11,675 to 10,989 (10,974 before the 13 review restores below, which add 15 collected cases).
 - Count toward the 12 % target: 594 of 880 as first measured, before the review restores (see the note after the lane table). The target was not reached. The cause is the three rules below, and the ledgers show that more volume would come only from tests those rules keep. Protected security files (46 files, 1,042 declarations, plus about 40 tests marked as security contracts) were cut only where a mutation proved a keeper. The counting rule gives 0 for a carried assertion, a parametrize fold, a rename or a move. The retention bar kept about 47 borderline tests that the controller moved from D back to R.
 - Suite time: 237 s to 196 s.
 - Coverage: lines 92.99 % to 93.11 %, branches 89.79 % to 89.93 %.
 
-The index lists 706 declarations that no longer exist under their old name (AST diff of `d51a4c6` against the working tree, every file under `optimus/tests/`; 715 before the review restores below). Of these, 606 are D (deleted), 71 are C (deleted after the check was carried into a keeper), 11 are fold (merged into a parametrized keeper), 14 are rename and 4 are move. Only D rows count toward the 594, less the D rows whose keeper needed a new assertion and the preservation fixes (see the lane table).
+The index lists 702 declarations that no longer exist under their old name (AST diff of `d51a4c6` against the working tree, every file under `optimus/tests/`; 715 before the review restores below). Of these, 602 are D (deleted), 71 are C (deleted after the check was carried into a keeper), 11 are fold (merged into a parametrized keeper), 14 are rename and 4 are move. Only D rows count toward the 594, less the D rows whose keeper needed a new assertion and the preservation fixes (see the lane table).
 
 ## Recover a deleted test
 
@@ -43,7 +43,32 @@ Marks: D = deleted, a keeper holds the contract or the finding is "no contract".
 | fix | Preservation-review fixes (6 removals now covered by kept tests, counts 0) | -6 | `827ee11` |
 | Total | | 594 | |
 
-Review restores: after review of #170, nine tests marked D were put back (verbatim from `d51a4c6`, minus the pre-fix contrast copies) and are marked `kept (restored after review)` in their rows: the three security tests in `test_permissions_file_hook.py`, `test_suggest_fix_no_http_call_when_excluded`, `test_get_all_cannot_replace_permission_checked_get_list`, and four in `test_ai_spend.py` found by a mutation audit of the 15 tests removed there (no kept test turned red under one production mutation each). The 594 above was not recounted per row, because the ledger kept no per-row counted flag. All nine were D rows, so read the count as 585 to 594. The `test_ai_spend.py` provider fixture also sets the ambient worker-session marker again, so its kept tests can see a stale-session regression.
+First review restores: after review of #170, nine tests marked D were put back (verbatim from `d51a4c6`, minus the pre-fix contrast copies) and are marked `kept (restored after review)` in their rows: the three security tests in `test_permissions_file_hook.py`, `test_suggest_fix_no_http_call_when_excluded`, `test_get_all_cannot_replace_permission_checked_get_list`, and four in `test_ai_spend.py` found by a mutation audit of the 15 tests removed there (no kept test turned red under one production mutation each). The 594 above was not recounted per row, because the ledger kept no per-row counted flag. All nine were D rows, so read the count as 585 to 594. The `test_ai_spend.py` provider fixture also sets the ambient worker-session marker again, so its kept tests can see a stale-session regression.
+
+## Sowmya review follow-up (2026-11-23)
+
+The latest review has six points. This change adds no production code.
+
+| Point | Result | Evidence |
+|---|---|---|
+| 1. v16 File hook loop | Fixed | Restored `test_non_optimus_file_allowed` and `test_stranger_denied`. The public-file test compares the current hook with `_pre_fix_file_has_permission`. It checks that only the current hook reaches core. The stranger and retained read-sharee tests check denial before core runs. |
+| 2. v15 File hook loop | Verified and strengthened | The private-file and gated-stranger tests already exist in `398ae84`. The private-file test again compares the old hook with `_always_true_hook`. It proves that an unconditional True grants another user's private file before core runs. |
+| 3. Recorder form snapshots and extra keys | Fixed | Restored `TestInitRedaction::test_form_dict_with_sensitive_keys_redacted` and `TestSettingsDrivenExtras::test_extra_form_keys_take_effect` through the patched `Recorder.__init__`. The header test now uses that wrapper too. The extras test changes the live setting and checks the next form and header snapshots. It uses `internal_reference`, since defaults already mask the old `recovery_code` key. |
+| 4. SQL redaction failure | Confirmed covered | `test_sql_redaction_integration.py::test_register_stores_no_raw_sql_when_redaction_raises` raises from the redactor for both keyword-bearing and plain SQL. It checks the stored `OMITTED_SQL` value and `LITERALS_MASKED_KEY` flag. |
+| 5. Settings failure log | Confirmed covered | The keeper is `test_sql_redaction_logging.py::test_unreadable_settings_are_logged_once_and_defaults_still_mask`. Three failed reads produce one log entry with the exception class. The assertions reject the error text and raw SQL value. The RQ tests check separate timeout paths. |
+| 6. Permission-checked reads | Confirmed covered | `test_high_pass_guardrails.py::test_get_all_cannot_replace_permission_checked_get_list` already exists in `398ae84`. It rejects a suggestion that replaces `frappe.get_list` with `frappe.get_all`. The AST and text guards overlap, so the mutation disables both. |
+
+All 12 temporary production mutations made the named tests fail:
+
+- v16 defer returns None; the owner check is bypassed; v15 defer returns True; `recordings_file` loses its gate.
+- The Recorder omits form masking; it omits header masking; it drops the extra form keys.
+- The SQL fallback keeps raw text; it drops the masked flag.
+- The log repeats an error; it includes the error text.
+- Both permission-downgrade guards are disabled.
+
+Each run restored the production files. File-hook checks use replayed v15/v16 controller loops and a core File stub. Recorder checks use the production wrapper on a stub Recorder. No live-site or direct-download check ran.
+
+This change restores four more D rows. There are now 13 restored declarations and 15 restored collected cases. The nominal removal count is 581 (594 minus 13). The conservative range remains 581 to 594 because the original ledger has no per-row counted flag.
 
 Still deferred: `test_api_phase2_endpoints.py`, `test_auto_arm_phase2.py`, `test_phase2_jobs.py`, `test_session_action_gate.py`, `test_phase2_queue_ui.py`, `test_session_form_buttons.py` (PRs #156 and #157 open).
 
@@ -1356,10 +1381,10 @@ One table per test file, in path order. Node ids are `optimus/tests/<file>::<Cla
 |---|---|---|---|
 | `optimus/tests/test_permissions_file_hook.py::test_recordings_file_allows_recording_user` | D | `optimus/tests/test_permissions_file_hook.py::test_recording_user_defers_true` (+2) | L5 |
 | `optimus/tests/test_permissions_file_hook.py::test_recordings_file_allows_system_manager` | D | `optimus/tests/test_permissions_file_hook.py::test_system_manager_defers_true` (+1) | L5 |
-| `optimus/tests/test_permissions_file_hook.py::test_non_optimus_file_allowed` | D | `optimus/tests/test_permissions_file_hook.py::test_non_optimus_session_file_defers_true` (+1) | L5 |
+| `optimus/tests/test_permissions_file_hook.py::test_non_optimus_file_allowed` | kept (restored after review) | `optimus/tests/test_permissions_file_hook.py::test_non_optimus_file_allowed` | L5 |
 | `optimus/tests/test_permissions_file_hook.py::test_system_manager_allowed` | D | `optimus/tests/test_permissions_file_hook.py::test_system_manager_defers_true` | L5 |
 | `optimus/tests/test_permissions_file_hook.py::test_owner_allowed` | D | `optimus/tests/test_permissions_file_hook.py::test_recording_user_defers_true` | L5 |
-| `optimus/tests/test_permissions_file_hook.py::test_stranger_denied` | D | `optimus/tests/test_permissions_file_hook.py::test_stranger_denies_false` | L5 |
+| `optimus/tests/test_permissions_file_hook.py::test_stranger_denied` | kept (restored after review) | `optimus/tests/test_permissions_file_hook.py::test_stranger_denied` | L5 |
 | `optimus/tests/test_permissions_file_hook.py::test_read_sharee_denied_recordings_file_through_controller_hooks` | kept (restored after review) | `optimus/tests/test_permissions_file_hook.py::test_read_sharee_denied_recordings_file_through_controller_hooks` | L5 |
 | `optimus/tests/test_permissions_file_hook.py::test_v15_private_file_of_another_user_denied` | kept (restored after review) | `optimus/tests/test_permissions_file_hook.py::test_v15_private_file_of_another_user_denied` | L5 |
 | `optimus/tests/test_permissions_file_hook.py::test_v15_own_shared_public_file_allowed` | D | `optimus/tests/test_permissions_file_hook.py::test_v15_defers_none` | L5 |
@@ -1459,8 +1484,8 @@ One table per test file, in path order. Node ids are `optimus/tests/<file>::<Cla
 |---|---|---|---|
 | `optimus/tests/test_recorder_redaction_patch.py::TestPatchInstalled::test_patch_marker_on_register` | D | `optimus/tests/test_recorder_redaction_patch.py::TestPatchInstalled::test_patch_is_idempotent` (+1) | L10 |
 | `optimus/tests/test_recorder_redaction_patch.py::TestPatchInstalled::test_patch_marker_on_init` | D | `optimus/tests/test_redaction_url_wiring.py::TestCapture::test_key_bearing_endpoint_masks_the_bare_key_in_form_dict` | L10 |
-| `optimus/tests/test_recorder_redaction_patch.py::TestInitRedaction::test_form_dict_with_sensitive_keys_redacted` | D | `optimus/tests/test_redaction.py::TestRedactSensitive::test_flat_dict_redacts_default_keys` | L10 |
-| `optimus/tests/test_recorder_redaction_patch.py::TestSettingsDrivenExtras::test_extra_form_keys_take_effect` | D | `optimus/tests/test_redaction.py::TestRedactSensitive::test_extra_keys_extend_redaction` | L10 |
+| `optimus/tests/test_recorder_redaction_patch.py::TestInitRedaction::test_form_dict_with_sensitive_keys_redacted` | kept (restored after review) | `optimus/tests/test_recorder_redaction_patch.py::TestInitRedaction::test_form_dict_with_sensitive_keys_redacted` | L10 |
+| `optimus/tests/test_recorder_redaction_patch.py::TestSettingsDrivenExtras::test_extra_form_keys_take_effect` | kept (restored after review) | `optimus/tests/test_recorder_redaction_patch.py::TestSettingsDrivenExtras::test_extra_form_keys_take_effect` | L10 |
 
 ### test_redaction.py
 
@@ -1863,7 +1888,7 @@ One table per test file, in path order. Node ids are `optimus/tests/<file>::<Cla
 13. Pre-existing: the floating widget `visibilitychange` refresh has no behaviour test.
 14. Pre-existing AI weak spots: `ai_link_allowed` accepts `github.com/frappe-evil/x`; 0x7F is not in the bad-character tests; `_read_cli_reply` trailing-text and FIFO guards, `_cli_login_ok` Codex memo TTL, auth-retry cache clear and stale-sandbox owner check, `_session_call_metadata` ambient id and the `_kill_process_group` SIGKILL fallback are untested; `@` in `_AI_LINK_BAD_SUBSTRINGS` is redundant.
 15. SECURITY, pre-existing, highest priority: the `export_session` ownership check in `optimus/api.py` (about line 1480, "You can only export your own sessions") has no behaviour test; replacing it with `pass` fails nothing. Add a test like `drain_progress`'s `test_permission_gate_runs_before_any_store_read`.
-16. Pre-existing: the patched Recorder `sensitive_form_keys` setting (`optimus/__init__.py` about line 423) is tested by nothing; add a twin of `test_extra_sql_columns_take_effect`.
+16. Closed by the Sowmya review follow-up: `TestSettingsDrivenExtras::test_extra_form_keys_take_effect` now checks the patched Recorder snapshot path, including a live settings change and both form and header values.
 17. Pre-existing: `ai_link_allowed` accepts `github.com/frappe-evil/x` (same as item 14); add it to `_LOOKALIKES`.
 18. Pre-existing: no test pins the Error Log titles "optimus scheduler check" and "optimus inline cap mark Failed", or the inline-analyze dedupe key (`api.py` about lines 703-741).
 19. Pre-existing: duplicates between `_CLI_DISABLED_FEATURES` as a list and as a set are not caught.

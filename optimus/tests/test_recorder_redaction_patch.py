@@ -121,24 +121,26 @@ class TestRegisterRedaction:
 # ---------------------------------------------------------------------------
 # Recorder.__init__ redacts form_dict + headers as the recorder snapshots them.
 # ---------------------------------------------------------------------------
-#
-# The real ``Recorder.__init__`` reads ``frappe.local.request`` /
-# ``frappe.local.form_dict`` to populate self.form_dict + self.headers. In
-# a plain pytest context those locals aren't initialized; rather than spin
-# up a request lifecycle, we exercise the redaction step DIRECTLY by
-# setting the fields on a Recorder-like object then re-running the wrap
-# logic. This proves the redaction step fires; the integration with real
-# Frappe is covered by the e2e test in the plan.
+# The stub leaves the snapshot fields intact. Calling the patched initializer
+# therefore exercises the production wrapper without a Frappe request or site.
+
+
+def _init_snapshot(form_dict, headers):
+	Recorder = _Recorder()
+	recorder = Recorder.__new__(Recorder)
+	recorder.form_dict, recorder.headers = form_dict, headers
+	Recorder.__init__(recorder)
+	return recorder
 
 
 class TestInitRedaction:
-	def test_headers_with_authorization_redacted(self):
-		from optimus.redaction import redact_sensitive
+	def test_form_dict_with_sensitive_keys_redacted(self):
+		recorder = _init_snapshot({"password": "hunter2", "username": "alice"}, {})
+		assert recorder.form_dict == {"password": "<REDACTED:password>", "username": "alice"}
 
-		headers = {"Authorization": "Bearer abc.def.ghi", "User-Agent": "curl/8.1"}
-		out = redact_sensitive(headers)
-		assert out["Authorization"] == "<REDACTED:Authorization>"
-		assert out["User-Agent"] == "curl/8.1"
+	def test_headers_with_authorization_redacted(self):
+		recorder = _init_snapshot({}, {"Authorization": "Bearer abc.def.ghi", "User-Agent": "curl/8.1"})
+		assert recorder.headers == {"Authorization": "<REDACTED:Authorization>", "User-Agent": "curl/8.1"}
 
 
 # ---------------------------------------------------------------------------
@@ -147,6 +149,25 @@ class TestInitRedaction:
 
 
 class TestSettingsDrivenExtras:
+	def test_extra_form_keys_take_effect(self, monkeypatch):
+		"""A changed setting reaches the next Recorder snapshot without a restart."""
+		import types
+
+		from optimus import settings
+
+		cfg = types.SimpleNamespace(sensitive_form_keys=(), sensitive_sql_columns=())
+		monkeypatch.setattr(settings, "get_config", lambda: cfg)
+		form = {"internal_reference": "form-secret", "name": "Alice"}
+		headers = {"internal_reference": "header-secret", "User-Agent": "curl/8.1"}
+		before = _init_snapshot(form, headers)
+		assert before.form_dict == form
+		assert before.headers == headers
+
+		cfg.sensitive_form_keys = ("internal_reference",)
+		after = _init_snapshot(form, headers)
+		assert after.form_dict == {"internal_reference": "<REDACTED:internal_reference>", "name": "Alice"}
+		assert after.headers == {"internal_reference": "<REDACTED:internal_reference>", "User-Agent": "curl/8.1"}
+
 	def test_extra_sql_columns_take_effect(self, monkeypatch):
 		"""Add a custom column via OptimusConfig.sensitive_sql_columns; the
 		patched register must redact it on the next call."""
