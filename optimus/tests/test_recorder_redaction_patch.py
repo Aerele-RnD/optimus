@@ -54,18 +54,6 @@ def _Recorder():
 
 
 class TestPatchInstalled:
-	def test_patch_marker_on_register(self):
-		Recorder = _Recorder()
-		assert getattr(Recorder.register, "_profiler_patched", False), (
-			"Recorder.register should carry _profiler_patched = True after import"
-		)
-
-	def test_patch_marker_on_init(self):
-		Recorder = _Recorder()
-		assert getattr(Recorder.__init__, "_profiler_patched", False), (
-			"Recorder.__init__ should carry _profiler_patched = True after import"
-		)
-
 	def test_patch_is_idempotent(self):
 		"""Running _patch_recorder a second time MUST NOT double-wrap.
 		Mirrors the _patch_enqueue idempotency guarantee that re-imports
@@ -114,48 +102,45 @@ class TestRegisterRedaction:
 		Recorder.register(fake, data)
 		assert fake.calls[0]["query"] == "SELECT name FROM `tabUser` WHERE enabled=1"
 
-	def test_non_dict_data_passes_through_without_crash(self):
+	@pytest.mark.parametrize("data", [None, ["SELECT 1"], 7])
+	def test_non_dict_data_passes_through_without_crash(self, data, monkeypatch):
+		"""Data that is not a dict has no ``query`` to mask: the wrapper hands the very same object to
+		the original ``register``, adds no crash, and logs no "SQL redaction could not run" line."""
+		from optimus import safe_call
+
+		logged = []
+		monkeypatch.setattr(safe_call, "log_error_line", lambda message, **kw: logged.append(message))
 		Recorder = _Recorder()
 		fake = _FakeRecorderInstance()
-		# Original may or may not accept non-dict data; the patch must not
-		# itself add a crash path.
-		try:
-			Recorder.register(fake, None)
-		except Exception:
-			pass  # acceptable if the ORIGINAL barfs; the wrap doesn't add a crash
+		Recorder.register(fake, data)
+		assert len(fake.calls) == 1
+		assert fake.calls[0] is data
+		assert logged == []
 
 
 # ---------------------------------------------------------------------------
 # Recorder.__init__ redacts form_dict + headers as the recorder snapshots them.
 # ---------------------------------------------------------------------------
-#
-# The real ``Recorder.__init__`` reads ``frappe.local.request`` /
-# ``frappe.local.form_dict`` to populate self.form_dict + self.headers. In
-# a plain pytest context those locals aren't initialized; rather than spin
-# up a request lifecycle, we exercise the redaction step DIRECTLY by
-# setting the fields on a Recorder-like object then re-running the wrap
-# logic. This proves the redaction step fires; the integration with real
-# Frappe is covered by the e2e test in the plan.
+# The stub leaves the snapshot fields intact. Calling the patched initializer
+# therefore exercises the production wrapper without a Frappe request or site.
+
+
+def _init_snapshot(form_dict, headers):
+	Recorder = _Recorder()
+	recorder = Recorder.__new__(Recorder)
+	recorder.form_dict, recorder.headers = form_dict, headers
+	Recorder.__init__(recorder)
+	return recorder
 
 
 class TestInitRedaction:
 	def test_form_dict_with_sensitive_keys_redacted(self):
-		from optimus.redaction import redact_sensitive
-
-		form_dict = {"password": "hunter2", "username": "alice"}
-		out = redact_sensitive(form_dict)
-		assert out["password"] == "<REDACTED:password>"
-		assert out["username"] == "alice"
-		# Equivalent to what the patched __init__ does:
-		# self.form_dict = redact_sensitive(self.form_dict, extra_keys=cfg.sensitive_form_keys)
+		recorder = _init_snapshot({"password": "hunter2", "username": "alice"}, {})
+		assert recorder.form_dict == {"password": "<REDACTED:password>", "username": "alice"}
 
 	def test_headers_with_authorization_redacted(self):
-		from optimus.redaction import redact_sensitive
-
-		headers = {"Authorization": "Bearer abc.def.ghi", "User-Agent": "curl/8.1"}
-		out = redact_sensitive(headers)
-		assert out["Authorization"] == "<REDACTED:Authorization>"
-		assert out["User-Agent"] == "curl/8.1"
+		recorder = _init_snapshot({}, {"Authorization": "Bearer abc.def.ghi", "User-Agent": "curl/8.1"})
+		assert recorder.headers == {"Authorization": "<REDACTED:Authorization>", "User-Agent": "curl/8.1"}
 
 
 # ---------------------------------------------------------------------------
@@ -164,6 +149,25 @@ class TestInitRedaction:
 
 
 class TestSettingsDrivenExtras:
+	def test_extra_form_keys_take_effect(self, monkeypatch):
+		"""A changed setting reaches the next Recorder snapshot without a restart."""
+		import types
+
+		from optimus import settings
+
+		cfg = types.SimpleNamespace(sensitive_form_keys=(), sensitive_sql_columns=())
+		monkeypatch.setattr(settings, "get_config", lambda: cfg)
+		form = {"internal_reference": "form-secret", "name": "Alice"}
+		headers = {"internal_reference": "header-secret", "User-Agent": "curl/8.1"}
+		before = _init_snapshot(form, headers)
+		assert before.form_dict == form
+		assert before.headers == headers
+
+		cfg.sensitive_form_keys = ("internal_reference",)
+		after = _init_snapshot(form, headers)
+		assert after.form_dict == {"internal_reference": "<REDACTED:internal_reference>", "name": "Alice"}
+		assert after.headers == {"internal_reference": "<REDACTED:internal_reference>", "User-Agent": "curl/8.1"}
+
 	def test_extra_sql_columns_take_effect(self, monkeypatch):
 		"""Add a custom column via OptimusConfig.sensitive_sql_columns; the
 		patched register must redact it on the next call."""
@@ -186,29 +190,6 @@ class TestSettingsDrivenExtras:
 		stored = fake.calls[0]["query"]
 		assert "1234567890" not in stored, f"extras-driven redaction missed: {stored!r}"
 		assert "'<REDACTED>'" in stored
-
-	def test_extra_form_keys_take_effect(self, monkeypatch):
-		"""Custom form/header keys via settings extend the default redaction."""
-		import types
-
-		from optimus import settings as _settings
-
-		def _fake_get_config():
-			return types.SimpleNamespace(
-				sensitive_form_keys=("recovery_code",),
-				sensitive_sql_columns=(),
-			)
-
-		monkeypatch.setattr(_settings, "get_config", _fake_get_config, raising=False)
-
-		from optimus.redaction import redact_sensitive
-
-		# Same call shape the patched __init__ uses.
-		_, _ = (), ()
-		extra_keys = _fake_get_config().sensitive_form_keys
-		out = redact_sensitive({"recovery_code": "abc", "name": "Alice"}, extra_keys=extra_keys)
-		assert out["recovery_code"] == "<REDACTED:recovery_code>"
-		assert out["name"] == "Alice"
 
 	def test_config_read_that_records_sql_does_not_recurse(self, monkeypatch):
 		"""On a config cache miss get_config queries the DB, and the recorder registers those queries too."""
