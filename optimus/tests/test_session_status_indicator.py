@@ -49,8 +49,8 @@ def _badges():
 
 def test_ready_session_shows_a_live_line_profiling_run():
 	out = _badges()
-	assert out["ready_analyzing_run"] == ["Line profiling analyzing", "orange"]
-	assert out["ready_recording_run"] == ["Line profiling recording", "orange"]
+	assert out["ready_analyzing_run"] == ["Line profile analyzing", "gray"]
+	assert out["ready_recording_run"] == ["Line profile recording", "gray"]
 
 
 def test_other_sessions_keep_their_own_status():

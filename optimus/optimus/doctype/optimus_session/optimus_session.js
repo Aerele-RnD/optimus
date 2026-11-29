@@ -1382,8 +1382,8 @@ function render_status_indicator(frm) {
 		&& (frm.doc.phase_2_runs || []).find((run) => run.status === "Recording" || run.status === "Analyzing");
 	if (live_run) {
 		frm.page.set_indicator(
-			live_run.status === "Recording" ? __("Line profiling recording") : __("Line profiling analyzing"),
-			"orange"
+			live_run.status === "Recording" ? __("Line profile recording") : __("Line profile analyzing"),
+			"gray"
 		);
 		return;
 	}
