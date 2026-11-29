@@ -717,7 +717,7 @@ function render_phase2_button(frm) {
 	if (recording && !can_act) {
 		_phase2_armed_banner(frm, __("Line profiling is recording on this session. The session owner can stop it."));
 	} else if (recording) {
-		var stop_btn = frm.add_custom_button(
+		frm.add_custom_button(
 			__("Stop Line Profiling Run"),
 			function () {
 				frappe.call({
@@ -738,10 +738,6 @@ function render_phase2_button(frm) {
 			},
 			__("Line Profiling")
 		);
-		// Visually emphasize the stop action while a run is live.
-		try {
-			stop_btn.removeClass("btn-default").addClass("btn-warning");
-		} catch (e) { /* noop */ }
 
 		// v0.7.x: a Recording pass does nothing until the flow re-executes and
 		// the pass is stopped. Auto-arm (and the picker) leave users staring at

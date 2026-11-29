@@ -60,3 +60,32 @@ def test_other_sessions_keep_their_own_status():
 	assert out["no_runs_field"] == ["Ready", "blue"]
 	assert out["failed_session_with_live_run"] == ["Failed", "red"]
 	assert out["analyzing_session"] == ["Analyzing", "orange"]
+
+
+STOP_SCRIPT = r"""
+const vm = require("node:vm"), fs = require("node:fs");
+const ctx = {__: (t) => t, frappe: {ui: {form: {on: () => {}}}, realtime: {on: () => {}}, utils: {escape_html: (s) => s}}};
+vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(process.argv[1], "utf8"), ctx);
+ctx._phase2_armed_banner = () => {};
+const restyled = [];
+const button = {removeClass: (c) => { restyled.push(c); return button; }, addClass: (c) => { restyled.push(c); return button; }};
+const labels = [];
+const frm = {is_new: () => false, is_dirty: () => false,
+  doc: {session_uuid: "s", status: "Ready", __onload: {optimus_can_act: true},
+        phase_2_runs: [{run_uuid: "run-a", status: "Recording"}]},
+  add_custom_button: (label) => { labels.push(label); return button; }};
+ctx.render_phase2_button(frm);
+process.stdout.write(JSON.stringify({labels, restyled}));
+"""
+
+
+def test_stop_button_keeps_the_default_style():
+	node = shutil.which("node")
+	if not node:
+		pytest.skip("node not installed")
+	result = subprocess.run([node, "-e", STOP_SCRIPT, str(SOURCE)], capture_output=True, text=True, timeout=60)
+	assert result.returncode == 0, result.stderr
+	out = json.loads(result.stdout)
+	assert "Stop Line Profiling Run" in out["labels"]
+	assert out["restyled"] == [], "the Stop button must not be recoloured (no btn-warning)"
