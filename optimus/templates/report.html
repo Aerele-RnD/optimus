@@ -891,10 +891,11 @@
      like "POST /api/method/erpnext.accounts.utils.recompute" fit without
      ellipsis. The bar track (1fr) auto-shrinks to make room; the bar's
      relative scaling within its track is unchanged (still 100% of track
-     for the longest action). Duration column unchanged at 88px. */
+     for the longest action). Duration column unchanged at 88px. The
+     severity label has its own 64px column so it never sits on the bar. */
   .waterfall-row {
-    display: grid; grid-template-columns: 340px 1fr 88px;
-    gap: 12px; align-items: center; padding: 6px 0; font-size: 12.5px;
+    display: grid; grid-template-columns: 340px 1fr 64px 88px;
+    gap: 12px; align-items: center; padding: 8px 0; font-size: 12.5px;
   }
   .waterfall-row + .waterfall-row { border-top: 1px solid var(--rule); }
   .waterfall-name {
@@ -902,16 +903,17 @@
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   }
   .waterfall-track {
-    height: 18px; background: var(--bg-tint);
-    border-radius: 3px; position: relative; overflow: hidden;
+    height: 8px; background: var(--bg-tint);
+    border-radius: 4px; position: relative; overflow: hidden;
   }
   .waterfall-bar {
     position: absolute; height: 100%; background: var(--info);
-    border-radius: 3px; left: 0; top: 0;
+    border-radius: 4px; left: 0; top: 0;
   }
   .waterfall-bar.hot { background: var(--accent); }
   .waterfall-bar.bg  { background: var(--warn); }
   .waterfall-time {
+    grid-column: 4;
     font-family: var(--mono); font-size: 12px; text-align: right;
     color: var(--ink-soft); font-variant-numeric: tabular-nums;
   }
@@ -920,7 +922,7 @@
      reuses the --X-soft bg + --X text pairing so it's legible over any bar and
      passes AA in light + dark. */
   .bar-label {
-    position: absolute; right: 4px; top: 50%; transform: translateY(-50%);
+    grid-column: 3; justify-self: center; white-space: nowrap;
     font-family: var(--sans); font-size: 9px; font-weight: 700;
     text-transform: uppercase; letter-spacing: 0.04em;
     padding: 1px 5px; border-radius: 3px; line-height: 1.4;
@@ -930,7 +932,10 @@
 
   /* Responsive - Phase C: stack the waterfall + action plan rows. */
   @media (max-width: 760px) {
-    .waterfall-row { grid-template-columns: 1fr; gap: 4px; }
+    .waterfall-row { grid-template-columns: 1fr auto; gap: 4px 12px; }
+    .waterfall-name, .waterfall-track { grid-column: 1 / -1; }
+    .bar-label { grid-column: 1; justify-self: start; }
+    .waterfall-time { grid-column: 2; }
     .action-step { grid-template-columns: 30px 1fr; }
     .action-step .gain {
       grid-column: 1 / -1; text-align: left; margin-top: 4px;
@@ -3020,9 +3025,9 @@
         <div class="waterfall-name" title="{{ row.name }}">{{ row.name }}</div>
         <div class="waterfall-track">
           <div class="waterfall-bar{% if row.kind == 'hot' %} hot{% elif row.kind == 'bg' %} bg{% endif %}" style="width: {{ row.width_pct }}%;"></div>
-          {# a11y: redundant text label so severity survives without colour. #}
-          {% if row.kind == 'hot' %}<span class="bar-label hot">High</span>{% elif row.kind == 'bg' %}<span class="bar-label bg">BG job</span>{% endif %}
         </div>
+        {# a11y: redundant text label so severity survives without colour. Sits in its own column, beside the bar. #}
+        {% if row.kind == 'hot' %}<span class="bar-label hot">High</span>{% elif row.kind == 'bg' %}<span class="bar-label bg">BG job</span>{% endif %}
         <div class="waterfall-time{% if row.is_hot_text %} hot{% endif %}">{{ row.duration_display }}</div>
       </div>
       {% endfor %}

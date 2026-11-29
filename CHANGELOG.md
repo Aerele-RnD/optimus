@@ -8,6 +8,12 @@ versions may contain breaking changes see migration notes below).
 
 ---
 
+## [0.12.187] - 2026-11-29
+
+### Fixed
+
+- In the report's "Where the time went" section, the HIGH and BG JOB label no longer sits on top of the bar, where it hid the end of long bars. The bar is now a slim progress bar and the label has its own column between the bar and the time.
+
 ## [0.12.186] - 2026-11-18
 
 ### Fixed
