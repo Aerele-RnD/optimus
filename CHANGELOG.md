@@ -8,6 +8,12 @@ versions may contain breaking changes see migration notes below).
 
 ---
 
+## [0.12.189] - 2026-11-29
+
+### Fixed
+
+- On the Optimus Session form, the header badge no longer says "Ready" while a line profiling run is still going. It now reads "Line profiling analyzing" (or "Line profiling recording"), matching the run row and the floating pill, and goes back to "Ready" when the run finishes.
+
 ## [0.12.186] - 2026-11-18
 
 ### Fixed

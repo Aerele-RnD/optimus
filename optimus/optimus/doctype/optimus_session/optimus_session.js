@@ -1376,6 +1376,17 @@ function render_status_indicator(frm) {
 		Ready: "blue",
 		Failed: "red",
 	};
+	// A Ready session whose line profiling run is still going shows that, so the
+	// header agrees with the run row and the floating pill.
+	const live_run = status === "Ready"
+		&& (frm.doc.phase_2_runs || []).find((run) => run.status === "Recording" || run.status === "Analyzing");
+	if (live_run) {
+		frm.page.set_indicator(
+			live_run.status === "Recording" ? __("Line profiling recording") : __("Line profiling analyzing"),
+			"orange"
+		);
+		return;
+	}
 	frm.page.set_indicator(status, colors[status] || "gray");
 }
 
