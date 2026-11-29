@@ -8,6 +8,12 @@ versions may contain breaking changes see migration notes below).
 
 ---
 
+## [0.12.188] - 2026-11-29
+
+### Fixed
+
+- In the report's "Queries per action" table the function name is now shown under the callsite path instead of in its own narrow column, where long names were cut off with "...". Long names wrap, so they are always readable in full.
+
 ## [0.12.186] - 2026-11-18
 
 ### Fixed
