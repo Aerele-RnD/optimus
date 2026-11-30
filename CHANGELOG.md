@@ -12,7 +12,7 @@ versions may contain breaking changes see migration notes below).
 
 ### Fixed
 
-- In the report's "Where the time went" section, the HIGH and BG JOB label no longer sits on top of the bar, where it hid the end of long bars. The bar is now a slim, fixed-width progress bar (200px) and the label has its own column between the bar and the time, so long action names are no longer cut off.
+- In the report's "Where the time went" section, the HIGH and BG JOB label no longer sits on top of the bar, where it hid the end of long bars. The bar is now a slim, fixed-width progress bar (200px) and the label has its own column between the bar and the time, so long action names are no longer cut off. Just above the mobile breakpoint, where the fixed columns would otherwise squeeze the name, the bar track narrows so long names keep enough room there as well.
 
 ## [0.12.186] - 2026-11-18
 

@@ -930,6 +930,16 @@
   .bar-label.hot { background: var(--accent-soft); color: var(--accent); }
   .bar-label.bg  { background: var(--warn-soft); color: var(--warn); }
 
+  /* Just above the stacking breakpoint the fixed bar + label + duration
+     columns would squeeze the name column below what a typical action label
+     needs (e.g. "POST /api/method/erpnext.accounts.utils.recompute"), cutting
+     it off with an ellipsis. Slim the bar track here so the name keeps room;
+     the bar's relative scaling (100% of track for the longest action) is
+     unchanged, and the severity label keeps its own column. */
+  @media (max-width: 860px) and (min-width: 761px) {
+    .waterfall-row { grid-template-columns: minmax(0, 1fr) 120px 64px 88px; }
+  }
+
   /* Responsive - Phase C: stack the waterfall + action plan rows. */
   @media (max-width: 760px) {
     .waterfall-row { grid-template-columns: 1fr auto; gap: 4px 12px; }
