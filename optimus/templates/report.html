@@ -355,20 +355,12 @@
   table.queries-flat-table col.col-idx      { width: 44px; }
   table.queries-flat-table col.col-num      { width: 110px; }
   table.queries-flat-table col.col-copies   { width: 60px; }
-  table.queries-flat-table col.col-function { width: 16%; }
-  table.queries-flat-table col.col-callsite { width: 28%; }
-  /* One line with an ellipsis; the full name stays in the text and title. */
-  table.queries-flat-table td.fn-cell code {
-    display: block;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    /* Room below the baseline so overflow:hidden doesn't clip underscores. */
-    line-height: 1.5;
-    padding-bottom: 2px;
-  }
-  @media print {
-    table.queries-flat-table td.fn-cell code { white-space: normal; overflow-wrap: anywhere; }
+  table.queries-flat-table col.col-callsite { width: 40%; }
+  /* The function name sits on its own line under the callsite path and wraps
+     rather than truncating, so it is always readable in full. */
+  table.queries-flat-table td.callsite-cell code { overflow-wrap: anywhere; }
+  table.queries-flat-table td.callsite-cell code.callsite-fn {
+    display: block; margin-top: 2px; color: var(--ink-soft);
   }
 
   /* Tight horizontal padding for the # column so 1-3 digit row
@@ -3710,7 +3702,6 @@
         <col class="col-action">
         <col class="col-num">
         <col class="col-copies">
-        <col class="col-function">
         <col class="col-callsite">
       </colgroup>
       <thead>
@@ -3719,7 +3710,6 @@
           <th>Action</th>
           <th class="num">Duration <small class="scope-tag">per hit</small></th>
           <th class="num">Copies</th>
-          <th>Function</th>
           <th>Callsite</th>
         </tr>
       </thead>
@@ -3730,8 +3720,7 @@
           <td>{{ r.action }}</td>
           <td class="num">{{ fmt_ms(r.duration, 1) }}</td>
           <td class="num">{% if r.copies and r.copies > 1 %}{{ r.copies }}×{% endif %}</td>
-          <td class="fn-cell">{% if r.function %}<code class="small" title="{{ r.function }}">{{ r.function }}</code>{% else %}<span class="muted">&mdash;</span>{% endif %}</td>
-          <td>{% if r.callsite %}<code class="small">{{ r.callsite }}</code>{% endif %}</td>
+          <td class="callsite-cell">{% if r.callsite %}<code class="small">{{ r.callsite }}</code>{% endif %}{% if r.function %}<code class="small callsite-fn" title="{{ r.function }}">{{ r.function }}</code>{% endif %}</td>
         </tr>
       {% endfor %}
       </tbody>
