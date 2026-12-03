@@ -14,6 +14,20 @@ versions may contain breaking changes see migration notes below).
 
 - On the Optimus Session form, the header badge no longer says "Ready" while a line profiling run is still going. It now reads "Line profile analyzing" (or "Line profile recording") in grey, matching the run row and the floating pill, and goes back to "Ready" when the run finishes. The "Stop Line Profiling Run" button and the "could not include N function(s)" and "no line profiling run was started" notices are no longer yellow.
 
+## [0.12.188] - 2026-11-29
+
+### Fixed
+
+- In the report's "Queries per action" table the function name is now shown under the callsite path instead of in its own narrow column, where long names were cut off with "...". Long names wrap, so they are always readable in full.
+
+## [0.12.187] - 2026-11-29
+
+### Fixed
+
+- Findings that flag a system condition rather than a specific line of code (worker memory pressure, a hot frame repeated across several actions and similar) are no longer hidden from the report. Because they have no source location they were being dropped, so the "Issues found" count could be lower than the number of findings on the session, and a session whose most serious finding was one of these could show nothing to fix and a Top Severity of "None". They now appear in the Observations section and are counted in the total and the severity breakdown. Regenerating a report picks up the restored count; the session list's Top Severity updates the next time the session is analyzed. Findings that point at your own code are unchanged: one with no source line is still left out, since there is nothing there to open.
+
+---
+
 ## [0.12.186] - 2026-11-18
 
 ### Fixed
